@@ -193,32 +193,6 @@ func TestRem4by3r(t *testing.T) {
 	}
 }
 
-func TestUmod512(t *testing.T) {
-	check := func(p *[8]uint64, m *Int) {
-		x := new(big.Int).Lsh((&Int{p[4], p[5], p[6], p[7]}).ToBig(), 256)
-		x.Add(x, (&Int{p[0], p[1], p[2], p[3]}).ToBig())
-		want := x.Mod(x, m.ToBig())
-		var have Int
-		if umod512(&have, p, m); have.ToBig().Cmp(want) != 0 {
-			t.Fatalf("umod512(%x, %x) = %x, want %x", p, m, &have, want)
-		}
-	}
-	words := []uint64{1, 1 << 63, ^uint64(0)}
-	for i := 0; i < 10000; i++ {
-		var p [8]uint64
-		_, x := randNums()
-		_, y := randNums()
-		umul(x, y, &p)
-		_, m := randNums()
-		for n := 1; n <= 3; n++ {
-			var mn Int
-			copy(mn[:n], m[:n])
-			mn[n-1] |= words[i%len(words)]
-			check(&p, &mn)
-		}
-	}
-}
-
 func TestUdivrem512(t *testing.T) {
 	toBig := func(p *[8]uint64) *big.Int {
 		x := new(big.Int).Lsh((&Int{p[4], p[5], p[6], p[7]}).ToBig(), 256)
@@ -230,6 +204,9 @@ func TestUdivrem512(t *testing.T) {
 		wantQuot, wantRem := new(big.Int).QuoRem(toBig(&p), d.ToBig(), new(big.Int))
 		if toBig(&quot).Cmp(wantQuot) != 0 || rem.ToBig().Cmp(wantRem) != 0 {
 			t.Fatalf("udivrem512(%x, %x) = %x, %x, want %x, %x", p, d, quot, rem, wantQuot, wantRem)
+		}
+		if d[3] == 0 && !umod512(new(Int), &p, d).Eq(rem) {
+			t.Fatalf("umod512(%x, %x) != %x", p, d, rem)
 		}
 	}
 	// Edge words reach the 2^64 - 1 digit and the add-back.

@@ -165,9 +165,9 @@ func udivrem512(z *Int, p *[8]uint64, d *Int) *Int {
 		r3, r2, r1, r0 := p[7]>>(64-s), p[7]<<s|p[6]>>(64-s), p[6]<<s|p[5]>>(64-s), p[5]<<s|p[4]>>(64-s)
 		p[7], p[6], p[5] = 0, 0, 0
 		for i := 4; i > 0; i-- {
-			p[i], r3, r2, r1, r0 = quoRem5by4r(r3, r2, r1, r0, p[i]<<s|p[i-1]>>(64-s), v3, v2, v1, v0, rec)
+			r3, r2, r1, r0, p[i] = quoRem5by4r(r3, r2, r1, r0, p[i]<<s|p[i-1]>>(64-s), v3, v2, v1, v0, rec)
 		}
-		p[0], r3, r2, r1, r0 = quoRem5by4r(r3, r2, r1, r0, p[0]<<s, v3, v2, v1, v0, rec)
+		r3, r2, r1, r0, p[0] = quoRem5by4r(r3, r2, r1, r0, p[0]<<s, v3, v2, v1, v0, rec)
 		z[0], z[1], z[2], z[3] = r0>>s|r1<<(64-s), r1>>s|r2<<(64-s), r2>>s|r3<<(64-s), r3>>s
 	case d[2] != 0:
 		s := uint(bits.LeadingZeros64(d[2]))
@@ -176,9 +176,9 @@ func udivrem512(z *Int, p *[8]uint64, d *Int) *Int {
 		r2, r1, r0 := p[7]>>(64-s), p[7]<<s|p[6]>>(64-s), p[6]<<s|p[5]>>(64-s)
 		p[7], p[6] = 0, 0
 		for i := 5; i > 0; i-- {
-			p[i], r2, r1, r0 = quoRem4by3r(r2, r1, r0, p[i]<<s|p[i-1]>>(64-s), v2, v1, v0, rec)
+			r2, r1, r0, p[i] = quoRem4by3r(r2, r1, r0, p[i]<<s|p[i-1]>>(64-s), v2, v1, v0, rec)
 		}
-		p[0], r2, r1, r0 = quoRem4by3r(r2, r1, r0, p[0]<<s, v2, v1, v0, rec)
+		r2, r1, r0, p[0] = quoRem4by3r(r2, r1, r0, p[0]<<s, v2, v1, v0, rec)
 		z[0], z[1], z[2], z[3] = r0>>s|r1<<(64-s), r1>>s|r2<<(64-s), r2>>s, 0
 	case d[1] != 0:
 		s := uint(bits.LeadingZeros64(d[1]))
@@ -323,7 +323,7 @@ func rem4by3r(u3, u2, u1, u0, v2, v1, v0, rec uint64) (uint64, uint64, uint64) {
 // With equal top limbs the digit is 2^64 - 1, out of udivrem3by2 range, and the partial remainder
 // can carry out of its top limb.
 
-func quoRem5by4r(u4, u3, u2, u1, u0, v3, v2, v1, v0, rec uint64) (q, r3, r2, r1, r0 uint64) {
+func quoRem5by4r(u4, u3, u2, u1, u0, v3, v2, v1, v0, rec uint64) (r3, r2, r1, r0, q uint64) {
 	var b, c uint64
 	if u4 == v3 && u3 == v2 {
 		q = ^uint64(0)
@@ -346,10 +346,10 @@ func quoRem5by4r(u4, u3, u2, u1, u0, v3, v2, v1, v0, rec uint64) (q, r3, r2, r1,
 		r2, c = bits.Add64(r2, v2, c)
 		r3, _ = bits.Add64(r3, v3, c)
 	}
-	return q, r3, r2, r1, r0
+	return r3, r2, r1, r0, q
 }
 
-func quoRem4by3r(u3, u2, u1, u0, v2, v1, v0, rec uint64) (q, r2, r1, r0 uint64) {
+func quoRem4by3r(u3, u2, u1, u0, v2, v1, v0, rec uint64) (r2, r1, r0, q uint64) {
 	var b, c uint64
 	if u3 == v2 && u2 == v1 {
 		q = ^uint64(0)
@@ -368,7 +368,7 @@ func quoRem4by3r(u3, u2, u1, u0, v2, v1, v0, rec uint64) (q, r2, r1, r0 uint64) 
 		r1, c = bits.Add64(r1, v1, c)
 		r2, _ = bits.Add64(r2, v2, c)
 	}
-	return q, r2, r1, r0
+	return r2, r1, r0, q
 }
 
 // quoRem4by3 is rem4by3 that also returns the quotient digit. It is separate because carrying q through rem4by3 slows umod.
