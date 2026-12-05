@@ -300,16 +300,18 @@ func (z *Int) AddMod(x, y, m *Int) *Int {
 	if m.IsZero() {
 		return z.Clear()
 	}
-	var sum Int
-	if _, overflow := sum.AddOverflow(x, y); overflow {
+	if z == m { // z is an alias for m and will be overwritten by AddOverflow before m is read
+		m = m.Clone()
+	}
+	if _, overflow := z.AddOverflow(x, y); overflow {
 		// Subtract a multiple of m until the sum fits in 256 bits. The multiple is at least 2^255, so twice is enough.
 		var c Int
 		c.Lsh(m, uint(256-m.BitLen()))
 		for borrow := false; !borrow; {
-			_, borrow = sum.SubOverflow(&sum, &c)
+			_, borrow = z.SubOverflow(z, &c)
 		}
 	}
-	return z.Mod(&sum, m)
+	return z.Mod(z, m)
 }
 
 // IAddMod adds x to z itself modulo m, modifying z in place, and returns z.
