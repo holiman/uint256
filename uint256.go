@@ -832,7 +832,7 @@ func (z *Int) MulModWithReciprocal(x, y, m *Int, mu *[5]uint64) *Int {
 		return z.Mod(&pl, m)
 	}
 
-	return udivrem512(z, &p, m)
+	return umod512(z, &p, m)
 }
 
 // IMulModWithReciprocal calculates the modulo-m multiplication of z and x,
@@ -869,7 +869,7 @@ func (z *Int) MulMod(x, y, m *Int) *Int {
 		return z.Mod(&pl, m)
 	}
 
-	return udivrem512(z, &p, m)
+	return umod512(z, &p, m)
 }
 
 // IMulMod calculates the modulo-m multiplication of z and x, modifying z in place,
