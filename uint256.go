@@ -300,17 +300,16 @@ func (z *Int) AddMod(x, y, m *Int) *Int {
 	if m.IsZero() {
 		return z.Clear()
 	}
-	if z == m { // z is an alias for m and will be overwritten by AddOverflow before m is read
-		m = m.Clone()
+	var sum Int
+	if _, overflow := sum.AddOverflow(x, y); overflow {
+		// Subtract a multiple of m until the sum fits in 256 bits. The multiple is at least 2^255, so twice is enough.
+		var c Int
+		c.Lsh(m, uint(256-m.BitLen()))
+		for borrow := false; !borrow; {
+			_, borrow = sum.SubOverflow(&sum, &c)
+		}
 	}
-	if _, overflow := z.AddOverflow(x, y); overflow {
-		sum := [5]uint64{z[0], z[1], z[2], z[3], 1}
-		var quot [5]uint64
-		var rem Int
-		udivrem(quot[:], sum[:], m, &rem)
-		return z.Set(&rem)
-	}
-	return z.Mod(z, m)
+	return z.Mod(&sum, m)
 }
 
 // IAddMod adds x to z itself modulo m, modifying z in place, and returns z.
@@ -772,9 +771,10 @@ func (z *Int) DivMod(x, y, m *Int) (*Int, *Int) {
 		return z.SetUint64(x0 / y0), m.SetUint64(x0 % y0)
 	}
 
-	var quot, rem Int
-	udivrem(quot[:], x[:], y, &rem)
-	return z.Set(&quot), m.Set(&rem)
+	var quot, prod Int
+	udiv(&quot, x, y)
+	m.Sub(x, prod.Mul(&quot, y))
+	return z.Set(&quot), m
 }
 
 // SMod interprets x and y as two's complement signed integers,
@@ -1638,9 +1638,7 @@ func (z *Int) Sqrt(x *Int) *Int {
 		z1.Set(z2)
 
 		// Next iteration of the loop
-		// z2.Div(x, z1) -- x > MaxUint64, x > z1 > 0
-		z2.Clear()
-		udivrem(z2[:], x[:], z1, nil)
+		udiv(z2, x, z1) // x > MaxUint64, x > z1 > 0
 	}
 }
 
