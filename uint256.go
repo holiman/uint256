@@ -897,7 +897,7 @@ func (z *Int) MulDivOverflow(x, y, d *Int) (*Int, bool) {
 
 	udivrem512(z, &p, d)
 
-	z[0], z[1], z[2], z[3] = p[0], p[1], p[2], p[3]
+	copy(z[:], p[:4])
 
 	return z, (p[4] | p[5] | p[6] | p[7]) != 0
 }
@@ -929,7 +929,7 @@ func (z *Int) MulDivOverflowRem(x, y, d, m *Int) (*Int, *Int, bool) {
 
 	udivrem512(m, &p, d)
 
-	z[0], z[1], z[2], z[3] = p[0], p[1], p[2], p[3]
+	copy(z[:], p[:4])
 
 	return z, m, (p[4] | p[5] | p[6] | p[7]) != 0
 }

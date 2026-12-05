@@ -209,6 +209,8 @@ func TestUdivrem512(t *testing.T) {
 			t.Fatalf("umod512(%x, %x) != %x", p, d, rem)
 		}
 	}
+	check([8]uint64{0, 0, 0, 1 << 63}, &Int{1, 0, 0, 1 << 63})                            // add-back
+	check([8]uint64{0, 0, 1, ^uint64(0), ^uint64(0)}, &Int{0, 2, ^uint64(0), ^uint64(0)}) // 2^64 - 1 digit with a carry
 	// Edge words reach the 2^64 - 1 digit and the add-back.
 	words := []uint64{0, 1, 1 << 62, 1 << 63, ^uint64(0) - 1, ^uint64(0)}
 	for i := 0; i < 200000; i++ {
