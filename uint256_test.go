@@ -193,28 +193,57 @@ func TestRem4by3r(t *testing.T) {
 	}
 }
 
-func TestUmod512(t *testing.T) {
-	check := func(p *[8]uint64, m *Int) {
+func TestUdivrem512(t *testing.T) {
+	toBig := func(p *[8]uint64) *big.Int {
 		x := new(big.Int).Lsh((&Int{p[4], p[5], p[6], p[7]}).ToBig(), 256)
-		x.Add(x, (&Int{p[0], p[1], p[2], p[3]}).ToBig())
-		want := x.Mod(x, m.ToBig())
-		var have Int
-		if umod512(&have, p, m); have.ToBig().Cmp(want) != 0 {
-			t.Fatalf("umod512(%x, %x) = %x, want %x", p, m, &have, want)
+		return x.Add(x, (&Int{p[0], p[1], p[2], p[3]}).ToBig())
+	}
+	check := func(p [8]uint64, d *Int) {
+		quot := p
+		rem := udivrem512(new(Int).SetAllOne(), &quot, d)
+		wantQuot, wantRem := new(big.Int).QuoRem(toBig(&p), d.ToBig(), new(big.Int))
+		if toBig(&quot).Cmp(wantQuot) != 0 || rem.ToBig().Cmp(wantRem) != 0 {
+			t.Fatalf("udivrem512(%x, %x) = %x, %x, want %x, %x", p, d, quot, rem, wantQuot, wantRem)
+		}
+		if d[3] == 0 && !umod512(new(Int), &p, d).Eq(rem) {
+			t.Fatalf("umod512(%x, %x) != %x", p, d, rem)
 		}
 	}
-	words := []uint64{1, 1 << 63, ^uint64(0)}
+	check([8]uint64{0, 0, 0, 1 << 63}, &Int{1, 0, 0, 1 << 63})                            // add-back
+	check([8]uint64{0, 0, 1, ^uint64(0), ^uint64(0)}, &Int{0, 2, ^uint64(0), ^uint64(0)}) // 2^64 - 1 digit with a carry
+	// Edge words reach the 2^64 - 1 digit and the add-back.
+	words := []uint64{0, 1, 1 << 62, 1 << 63, ^uint64(0) - 1, ^uint64(0)}
+	for i := 0; i < 200000; i++ {
+		var (
+			p   [8]uint64
+			d   Int
+			rnd [12]byte
+		)
+		if _, err := rand.Read(rnd[:]); err != nil {
+			t.Fatal(err)
+		}
+		for j := range p {
+			p[j] = words[int(rnd[j])%len(words)]
+		}
+		n := 1 + i%4
+		for j := range d[:n] {
+			d[j] = words[int(rnd[8+j])%len(words)]
+		}
+		if !d.IsZero() {
+			check(p, &d)
+		}
+	}
 	for i := 0; i < 10000; i++ {
 		var p [8]uint64
 		_, x := randNums()
 		_, y := randNums()
 		umul(x, y, &p)
 		_, m := randNums()
-		for n := 1; n <= 3; n++ {
-			var mn Int
-			copy(mn[:n], m[:n])
-			mn[n-1] |= words[i%len(words)]
-			check(&p, &mn)
+		for n := 1; n <= 4; n++ {
+			var d Int
+			copy(d[:n], m[:n])
+			d[n-1] |= 1
+			check(p, &d)
 		}
 	}
 }
@@ -520,7 +549,7 @@ func TestRandomMulDivOverflowRem(t *testing.T) {
 
 func TestMulDivOverflowRemAliasing(t *testing.T) {
 	cases := append([][3]string{
-		// A two-word d leaves the upper words of the remainder unwritten by udivrem.
+		// A two-word d: the upper words of the remainder must be cleared.
 		{"0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "0x2", "0x10000000000000001"},
 	}, ternTestCases...)
 	for _, inputs := range cases {
@@ -562,6 +591,9 @@ func TestMulDivOverflowSemantics(t *testing.T) {
 		{two255, NewInt(3), NewInt(2), new(Int).Add(two255, new(Int).Rsh(two255, 1)), new(Int), false, "product > 2^256, quotient fits"},
 		{two255, NewInt(2), NewInt(1), new(Int), new(Int), true, "quotient 2^256 is reported and wrapped"},
 		{two255, NewInt(5), NewInt(2), new(Int).Rsh(two255, 1), new(Int), true, "quotient 5*2^254 wraps to 2^254"},
+		{new(Int).Lsh(NewInt(1), 160), new(Int).Lsh(NewInt(1), 160), NewInt(1), new(Int), new(Int), true, "quotient 2^320"},
+		{new(Int).Lsh(NewInt(1), 192), new(Int).Lsh(NewInt(1), 192), NewInt(1), new(Int), new(Int), true, "quotient 2^384"},
+		{new(Int).Lsh(NewInt(1), 224), new(Int).Lsh(NewInt(1), 224), NewInt(1), new(Int), new(Int), true, "quotient 2^448"},
 		{NewInt(10), NewInt(7), NewInt(4), NewInt(17), NewInt(2), false, "small values"},
 		{NewInt(10), NewInt(7), NewInt(0), new(Int), new(Int), false, "zero divisor"},
 		{new(Int).SetAllOne(), new(Int).SetAllOne(), NewInt(0), new(Int), new(Int), false, "zero divisor, large product"},

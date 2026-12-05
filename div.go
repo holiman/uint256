@@ -154,6 +154,57 @@ func udiv(z, x, y *Int) *Int {
 	return z
 }
 
+// udivrem512 sets z = p % d and p = p / d for d != 0, in registers like umod.
+// The divisor reciprocal replaces the 128-by-64 division in each of the 5 to 8 Knuth steps.
+func udivrem512(z *Int, p *[8]uint64, d *Int) *Int {
+	switch {
+	case d[3] != 0:
+		s := uint(bits.LeadingZeros64(d[3]))
+		v3, v2, v1, v0 := d[3]<<s|d[2]>>(64-s), d[2]<<s|d[1]>>(64-s), d[1]<<s|d[0]>>(64-s), d[0]<<s
+		rec := reciprocal3by2(v3, v2)
+		r3, r2, r1, r0 := p[7]>>(64-s), p[7]<<s|p[6]>>(64-s), p[6]<<s|p[5]>>(64-s), p[5]<<s|p[4]>>(64-s)
+		p[7], p[6], p[5] = 0, 0, 0
+		for i := 4; i > 0; i-- {
+			r3, r2, r1, r0, p[i] = quoRem5by4r(r3, r2, r1, r0, p[i]<<s|p[i-1]>>(64-s), v3, v2, v1, v0, rec)
+		}
+		r3, r2, r1, r0, p[0] = quoRem5by4r(r3, r2, r1, r0, p[0]<<s, v3, v2, v1, v0, rec)
+		z[0], z[1], z[2], z[3] = r0>>s|r1<<(64-s), r1>>s|r2<<(64-s), r2>>s|r3<<(64-s), r3>>s
+	case d[2] != 0:
+		s := uint(bits.LeadingZeros64(d[2]))
+		v2, v1, v0 := d[2]<<s|d[1]>>(64-s), d[1]<<s|d[0]>>(64-s), d[0]<<s
+		rec := reciprocal3by2(v2, v1)
+		r2, r1, r0 := p[7]>>(64-s), p[7]<<s|p[6]>>(64-s), p[6]<<s|p[5]>>(64-s)
+		p[7], p[6] = 0, 0
+		for i := 5; i > 0; i-- {
+			r2, r1, r0, p[i] = quoRem4by3r(r2, r1, r0, p[i]<<s|p[i-1]>>(64-s), v2, v1, v0, rec)
+		}
+		r2, r1, r0, p[0] = quoRem4by3r(r2, r1, r0, p[0]<<s, v2, v1, v0, rec)
+		z[0], z[1], z[2], z[3] = r0>>s|r1<<(64-s), r1>>s|r2<<(64-s), r2>>s, 0
+	case d[1] != 0:
+		s := uint(bits.LeadingZeros64(d[1]))
+		v1, v0 := d[1]<<s|d[0]>>(64-s), d[0]<<s
+		rec := reciprocal3by2(v1, v0)
+		r1, r0 := p[7]>>(64-s), p[7]<<s|p[6]>>(64-s)
+		p[7] = 0
+		for i := 6; i > 0; i-- {
+			p[i], r1, r0 = udivrem3by2(r1, r0, p[i]<<s|p[i-1]>>(64-s), v1, v0, rec)
+		}
+		p[0], r1, r0 = udivrem3by2(r1, r0, p[0]<<s, v1, v0, rec)
+		z[0], z[1], z[2], z[3] = r0>>s|r1<<(64-s), r1>>s, 0, 0
+	default:
+		s := uint(bits.LeadingZeros64(d[0]))
+		v := d[0] << s
+		rec := reciprocal2by1(v)
+		r := p[7] >> (64 - s)
+		for i := 7; i > 0; i-- {
+			p[i], r = udivrem2by1(r, p[i]<<s|p[i-1]>>(64-s), v, rec)
+		}
+		p[0], r = udivrem2by1(r, p[0]<<s, v, rec)
+		z.SetUint64(r >> s)
+	}
+	return z
+}
+
 // umod512 sets z = p % m for m < 2^192, m != 0, in registers like umod.
 // The divisor reciprocal replaces the 128-by-64 division in each of the 6 to 8 Knuth steps.
 func umod512(z *Int, p *[8]uint64, m *Int) *Int {
@@ -265,6 +316,54 @@ func rem4by3r(u3, u2, u1, u0, v2, v1, v0, rec uint64) (uint64, uint64, uint64) {
 		r2, _ = bits.Add64(r2, v2, c)
 	}
 	return r2, r1, r0
+}
+
+// quoRem4by3r is rem4by3r that also returns the quotient digit.
+func quoRem4by3r(u3, u2, u1, u0, v2, v1, v0, rec uint64) (uint64, uint64, uint64, uint64) {
+	if u3 == v2 && u2 == v1 {
+		return quoRem4by3(u3, u2, u1, u0, v2, v1, v0)
+	}
+	q, r2, r1 := udivrem3by2(u3, u2, u1, v2, v1, rec)
+	h, l := bits.Mul64(q, v0)
+	r0, b := bits.Sub64(u0, l, 0)
+	r1, b = bits.Sub64(r1, h, b)
+	r2, b = bits.Sub64(r2, 0, b)
+	if b != 0 {
+		q--
+		var c uint64
+		r0, c = bits.Add64(r0, v0, 0)
+		r1, c = bits.Add64(r1, v1, c)
+		r2, _ = bits.Add64(r2, v2, c)
+	}
+	return r2, r1, r0, q
+}
+
+// quoRem5by4r is the 5-by-4 version of quoRem4by3r. With equal top limbs the digit is 2^64 - 1
+// and the partial remainder can carry out of its top limb.
+func quoRem5by4r(u4, u3, u2, u1, u0, v3, v2, v1, v0, rec uint64) (r3, r2, r1, r0, q uint64) {
+	var b, c uint64
+	if u4 == v3 && u3 == v2 {
+		q = ^uint64(0)
+		r2, c = bits.Add64(u2, v2, 0)
+		r3, c = bits.Add64(v3, 0, c)
+	} else {
+		q, r3, r2 = udivrem3by2(u4, u3, u2, v3, v2, rec)
+	}
+	h0, l0 := bits.Mul64(q, v0)
+	h1, l1 := bits.Mul64(q, v1)
+	p1, d := bits.Add64(l1, h0, 0)
+	r0, b = bits.Sub64(u0, l0, 0)
+	r1, b = bits.Sub64(u1, p1, b)
+	r2, b = bits.Sub64(r2, h1+d, b)
+	r3, b = bits.Sub64(r3, 0, b)
+	if b > c {
+		q--
+		r0, c = bits.Add64(r0, v0, 0)
+		r1, c = bits.Add64(r1, v1, c)
+		r2, c = bits.Add64(r2, v2, c)
+		r3, _ = bits.Add64(r3, v3, c)
+	}
+	return r3, r2, r1, r0, q
 }
 
 // quoRem4by3 is rem4by3 that also returns the quotient digit. It is separate because carrying q through rem4by3 slows umod.
