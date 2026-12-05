@@ -318,11 +318,28 @@ func rem4by3r(u3, u2, u1, u0, v2, v1, v0, rec uint64) (uint64, uint64, uint64) {
 	return r2, r1, r0
 }
 
-// The quoRemNbyMr functions are the same step with the quotient digit from udivrem3by2, given the
-// reciprocal3by2 of the top two limbs of v. The digit is at most one too big: one add-back fixes it.
-// With equal top limbs the digit is 2^64 - 1, out of udivrem3by2 range, and the partial remainder
-// can carry out of its top limb.
+// quoRem4by3r is rem4by3r that also returns the quotient digit.
+func quoRem4by3r(u3, u2, u1, u0, v2, v1, v0, rec uint64) (uint64, uint64, uint64, uint64) {
+	if u3 == v2 && u2 == v1 {
+		return quoRem4by3(u3, u2, u1, u0, v2, v1, v0)
+	}
+	q, r2, r1 := udivrem3by2(u3, u2, u1, v2, v1, rec)
+	h, l := bits.Mul64(q, v0)
+	r0, b := bits.Sub64(u0, l, 0)
+	r1, b = bits.Sub64(r1, h, b)
+	r2, b = bits.Sub64(r2, 0, b)
+	if b != 0 {
+		q--
+		var c uint64
+		r0, c = bits.Add64(r0, v0, 0)
+		r1, c = bits.Add64(r1, v1, c)
+		r2, _ = bits.Add64(r2, v2, c)
+	}
+	return r2, r1, r0, q
+}
 
+// quoRem5by4r is the 5-by-4 version of quoRem4by3r. With equal top limbs the digit is 2^64 - 1
+// and the partial remainder can carry out of its top limb.
 func quoRem5by4r(u4, u3, u2, u1, u0, v3, v2, v1, v0, rec uint64) (r3, r2, r1, r0, q uint64) {
 	var b, c uint64
 	if u4 == v3 && u3 == v2 {
@@ -347,28 +364,6 @@ func quoRem5by4r(u4, u3, u2, u1, u0, v3, v2, v1, v0, rec uint64) (r3, r2, r1, r0
 		r3, _ = bits.Add64(r3, v3, c)
 	}
 	return r3, r2, r1, r0, q
-}
-
-func quoRem4by3r(u3, u2, u1, u0, v2, v1, v0, rec uint64) (r2, r1, r0, q uint64) {
-	var b, c uint64
-	if u3 == v2 && u2 == v1 {
-		q = ^uint64(0)
-		r1, c = bits.Add64(u1, v1, 0)
-		r2, c = bits.Add64(v2, 0, c)
-	} else {
-		q, r2, r1 = udivrem3by2(u3, u2, u1, v2, v1, rec)
-	}
-	h, l := bits.Mul64(q, v0)
-	r0, b = bits.Sub64(u0, l, 0)
-	r1, b = bits.Sub64(r1, h, b)
-	r2, b = bits.Sub64(r2, 0, b)
-	if b > c {
-		q--
-		r0, c = bits.Add64(r0, v0, 0)
-		r1, c = bits.Add64(r1, v1, c)
-		r2, _ = bits.Add64(r2, v2, c)
-	}
-	return r2, r1, r0, q
 }
 
 // quoRem4by3 is rem4by3 that also returns the quotient digit. It is separate because carrying q through rem4by3 slows umod.

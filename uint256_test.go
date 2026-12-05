@@ -200,7 +200,7 @@ func TestUdivrem512(t *testing.T) {
 	}
 	check := func(p [8]uint64, d *Int) {
 		quot := p
-		rem := udivrem512(new(Int), &quot, d)
+		rem := udivrem512(new(Int).SetAllOne(), &quot, d)
 		wantQuot, wantRem := new(big.Int).QuoRem(toBig(&p), d.ToBig(), new(big.Int))
 		if toBig(&quot).Cmp(wantQuot) != 0 || rem.ToBig().Cmp(wantRem) != 0 {
 			t.Fatalf("udivrem512(%x, %x) = %x, %x, want %x, %x", p, d, quot, rem, wantQuot, wantRem)
@@ -589,6 +589,9 @@ func TestMulDivOverflowSemantics(t *testing.T) {
 		{two255, NewInt(3), NewInt(2), new(Int).Add(two255, new(Int).Rsh(two255, 1)), new(Int), false, "product > 2^256, quotient fits"},
 		{two255, NewInt(2), NewInt(1), new(Int), new(Int), true, "quotient 2^256 is reported and wrapped"},
 		{two255, NewInt(5), NewInt(2), new(Int).Rsh(two255, 1), new(Int), true, "quotient 5*2^254 wraps to 2^254"},
+		{new(Int).Lsh(NewInt(1), 160), new(Int).Lsh(NewInt(1), 160), NewInt(1), new(Int), new(Int), true, "quotient 2^320"},
+		{new(Int).Lsh(NewInt(1), 192), new(Int).Lsh(NewInt(1), 192), NewInt(1), new(Int), new(Int), true, "quotient 2^384"},
+		{new(Int).Lsh(NewInt(1), 224), new(Int).Lsh(NewInt(1), 224), NewInt(1), new(Int), new(Int), true, "quotient 2^448"},
 		{NewInt(10), NewInt(7), NewInt(4), NewInt(17), NewInt(2), false, "small values"},
 		{NewInt(10), NewInt(7), NewInt(0), new(Int), new(Int), false, "zero divisor"},
 		{new(Int).SetAllOne(), new(Int).SetAllOne(), NewInt(0), new(Int), new(Int), false, "zero divisor, large product"},
