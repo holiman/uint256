@@ -890,12 +890,16 @@ func (z *Int) MulDivOverflow(x, y, d *Int) (*Int, bool) {
 	var p [8]uint64
 	umul(x, y, &p)
 
-	var quot [8]uint64
-	udivrem(quot[:], p[:], d, nil)
+	// If the multiplication is within 256 bits use Div().
+	if p[4]|p[5]|p[6]|p[7] == 0 {
+		return z.Div(&Int{p[0], p[1], p[2], p[3]}, d), false
+	}
 
-	z[0], z[1], z[2], z[3] = quot[0], quot[1], quot[2], quot[3]
+	udivrem512(z, &p, d)
 
-	return z, (quot[4] | quot[5] | quot[6] | quot[7]) != 0
+	copy(z[:], p[:4])
+
+	return z, (p[4] | p[5] | p[6] | p[7]) != 0
 }
 
 // MulDivOverflowRem computes the quotient q = floor(x*y / d) and the
@@ -917,16 +921,17 @@ func (z *Int) MulDivOverflowRem(x, y, d, m *Int) (*Int, *Int, bool) {
 	var p [8]uint64
 	umul(x, y, &p)
 
-	var (
-		quot [8]uint64
-		rem  Int
-	)
-	udivrem(quot[:], p[:], d, &rem)
+	// If the multiplication is within 256 bits use DivMod().
+	if p[4]|p[5]|p[6]|p[7] == 0 {
+		z.DivMod(&Int{p[0], p[1], p[2], p[3]}, d, m)
+		return z, m, false
+	}
 
-	z[0], z[1], z[2], z[3] = quot[0], quot[1], quot[2], quot[3]
-	m.Set(&rem)
+	udivrem512(m, &p, d)
 
-	return z, m, (quot[4] | quot[5] | quot[6] | quot[7]) != 0
+	copy(z[:], p[:4])
+
+	return z, m, (p[4] | p[5] | p[6] | p[7]) != 0
 }
 
 // Abs interprets x as a two's complement signed number,
