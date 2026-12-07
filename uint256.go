@@ -1443,6 +1443,12 @@ func (z *Int) ExpMod(base, exponent, m *Int) *Int {
 		}
 		return z.Set(&res)
 	}
+	return z.expModWindow(base, exponent, m, n)
+}
+
+// expModWindow is ExpMod for a modulus above 2^64 and an exponent with n > 0 bits.
+func (z *Int) expModWindow(base, exponent, m *Int, n int) *Int {
+	bit := func(i int) uint64 { return (exponent[i/64] >> uint(i%64)) & 1 }
 	// Exponents up to 17 bits, which includes 65537, stay on the binary loop; the 8-entry table pays off above 80 bits.
 	w := 1
 	if n > 80 {
