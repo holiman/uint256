@@ -175,6 +175,8 @@ var (
 		{"0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f", "0xfffffffffffffffffffffffffffff", "0xfffffffffffff1"},
 		{"0x123456789abcdef", "0xfffffffffffffffffffffffffffff", "0x1000000000000000000000000000000000000000000000000000000000000000"},
 		{"0x123456789abcdef", "0xfffffffffffffffffffffffffffff", "0x1"},
+		{"0xfffffffe", "0x3", "0xffffffff"},
+		{"0x1fffffffe", "0x3", "0x1ffffffff"},
 	}
 )
 

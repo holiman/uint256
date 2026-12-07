@@ -1383,6 +1383,36 @@ func (z *Int) Byte(n *Int) *Int {
 	return z
 }
 
+// expModUint64 returns b**exponent mod d for b < d, d >= 2 and n = exponent.BitLen() > 0.
+func expModUint64(b, d uint64, exponent *Int, n int) uint64 {
+	bit := func(i int) uint64 { return (exponent[i/64] >> uint(i%64)) & 1 }
+	r := b
+	if d>>32 == 0 { // the products fit in 64 bits
+		for i := n - 2; i >= 0; i-- {
+			r = r * r % d
+			if bit(i) == 1 {
+				r = r * b % d
+			}
+		}
+		return r
+	}
+	// The products are below d*2^64, so shifted by s they are below v*2^64.
+	s := uint(bits.LeadingZeros64(d))
+	v := d << s
+	rec := reciprocal2by1(v)
+	for i := n - 2; i >= 0; i-- {
+		h, l := bits.Mul64(r, r)
+		_, r = udivrem2by1(h<<s|l>>(64-s), l<<s, v, rec)
+		r >>= s
+		if bit(i) == 1 {
+			h, l = bits.Mul64(r, b)
+			_, r = udivrem2by1(h<<s|l>>(64-s), l<<s, v, rec)
+			r >>= s
+		}
+	}
+	return r
+}
+
 // ExpMod sets z = base**exponent mod m, and returns z.
 // If m == 0, z is set to 0 (OBS: differs from the big.Int)
 // It is not a cryptographically constant-time operation.
@@ -1397,17 +1427,7 @@ func (z *Int) ExpMod(base, exponent, m *Int) *Int {
 	bit := func(i int) uint64 { return (exponent[i/64] >> uint(i%64)) & 1 }
 	if m.IsUint64() {
 		var t Int
-		b, d := t.Mod(base, m)[0], m[0]
-		r := b
-		for i := n - 2; i >= 0; i-- {
-			h, l := bits.Mul64(r, r)
-			r = bits.Rem64(h, l, d)
-			if bit(i) == 1 {
-				h, l = bits.Mul64(r, b)
-				r = bits.Rem64(h, l, d)
-			}
-		}
-		return z.SetUint64(r)
+		return z.SetUint64(expModUint64(t.Mod(base, m)[0], m[0], exponent, n))
 	}
 	// Short exponents do not repay the reciprocal and the final Mod of the shifted modulus below,
 	// and a small base starts with cheap multiplications that the shift would lose.
@@ -1423,6 +1443,12 @@ func (z *Int) ExpMod(base, exponent, m *Int) *Int {
 		}
 		return z.Set(&res)
 	}
+	return z.expModWindow(base, exponent, m, n)
+}
+
+// expModWindow is ExpMod for a modulus above 2^64 and an exponent with n > 0 bits.
+func (z *Int) expModWindow(base, exponent, m *Int, n int) *Int {
+	bit := func(i int) uint64 { return (exponent[i/64] >> uint(i%64)) & 1 }
 	// Exponents up to 17 bits, which includes 65537, stay on the binary loop; the 8-entry table pays off above 80 bits.
 	w := 1
 	if n > 80 {
