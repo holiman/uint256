@@ -1224,4 +1224,13 @@ func BenchmarkExpMod(b *testing.B) {
 			})
 		}
 	}
+	exponent := new(Int).Rsh(exponents[1].value, 192)
+	for _, m := range []*Int{NewInt(0xfffffffb), NewInt(0xffffffff00000001)} {
+		b.Run(fmt.Sprintf("random/bits=64/mod%d/ExpMod", m.BitLen()), func(b *testing.B) {
+			var z Int
+			for i := 0; i < b.N; i++ {
+				z.ExpMod(base, exponent, m)
+			}
+		})
+	}
 }

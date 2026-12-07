@@ -1399,12 +1399,27 @@ func (z *Int) ExpMod(base, exponent, m *Int) *Int {
 		var t Int
 		b, d := t.Mod(base, m)[0], m[0]
 		r := b
+		if d>>32 == 0 { // the products fit in 64 bits
+			for i := n - 2; i >= 0; i-- {
+				r = r * r % d
+				if bit(i) == 1 {
+					r = r * b % d
+				}
+			}
+			return z.SetUint64(r)
+		}
+		// The products are below d*2^64, so shifted by s they are below v*2^64.
+		s := uint(bits.LeadingZeros64(d))
+		v := d << s
+		rec := reciprocal2by1(v)
 		for i := n - 2; i >= 0; i-- {
 			h, l := bits.Mul64(r, r)
-			r = bits.Rem64(h, l, d)
+			_, r = udivrem2by1(h<<s|l>>(64-s), l<<s, v, rec)
+			r >>= s
 			if bit(i) == 1 {
 				h, l = bits.Mul64(r, b)
-				r = bits.Rem64(h, l, d)
+				_, r = udivrem2by1(h<<s|l>>(64-s), l<<s, v, rec)
+				r >>= s
 			}
 		}
 		return z.SetUint64(r)

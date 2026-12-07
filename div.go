@@ -104,9 +104,10 @@ func umod(z, x, y *Int) *Int {
 	case y[1] != 0:
 		s := uint(bits.LeadingZeros64(y[1]))
 		v1, v0 := y[1]<<s|y[0]>>(64-s), y[0]<<s
-		r1, r0, _ := rem3by2(x[3]>>(64-s), x[3]<<s|x[2]>>(64-s), x[2]<<s|x[1]>>(64-s), v1, v0)
-		r1, r0, _ = rem3by2(r1, r0, x[1]<<s|x[0]>>(64-s), v1, v0)
-		r1, r0, _ = rem3by2(r1, r0, x[0]<<s, v1, v0)
+		rec := reciprocal3by2(v1, v0)
+		_, r1, r0 := udivrem3by2(x[3]>>(64-s), x[3]<<s|x[2]>>(64-s), x[2]<<s|x[1]>>(64-s), v1, v0, rec)
+		_, r1, r0 = udivrem3by2(r1, r0, x[1]<<s|x[0]>>(64-s), v1, v0, rec)
+		_, r1, r0 = udivrem3by2(r1, r0, x[0]<<s, v1, v0, rec)
 		z[0], z[1], z[2], z[3] = r0>>s|r1<<(64-s), r1>>s, 0, 0
 	default:
 		d := y[0]
@@ -139,9 +140,10 @@ func udiv(z, x, y *Int) *Int {
 	case y[1] != 0:
 		s := uint(bits.LeadingZeros64(y[1]))
 		v1, v0 := y[1]<<s|y[0]>>(64-s), y[0]<<s
-		r1, r0, q2 := rem3by2(x[3]>>(64-s), x[3]<<s|x[2]>>(64-s), x[2]<<s|x[1]>>(64-s), v1, v0)
-		r1, r0, q1 := rem3by2(r1, r0, x[1]<<s|x[0]>>(64-s), v1, v0)
-		_, _, q0 := rem3by2(r1, r0, x[0]<<s, v1, v0)
+		rec := reciprocal3by2(v1, v0)
+		q2, r1, r0 := udivrem3by2(x[3]>>(64-s), x[3]<<s|x[2]>>(64-s), x[2]<<s|x[1]>>(64-s), v1, v0, rec)
+		q1, r1, r0 := udivrem3by2(r1, r0, x[1]<<s|x[0]>>(64-s), v1, v0, rec)
+		q0, _, _ := udivrem3by2(r1, r0, x[0]<<s, v1, v0, rec)
 		z[0], z[1], z[2], z[3] = q0, q1, q2, 0
 	default:
 		d := y[0]
@@ -291,25 +293,4 @@ func quoRem4by3(u3, u2, u1, u0, v2, v1, v0 uint64) (uint64, uint64, uint64, uint
 		u3 += c
 	}
 	return u2, u1, u0, q
-}
-
-func rem3by2(u2, u1, u0, v1, v0 uint64) (uint64, uint64, uint64) {
-	q := ^uint64(0)
-	if u2 < v1 {
-		q, _ = bits.Div64(u2, u1, v1)
-	}
-	h0, l0 := bits.Mul64(q, v0)
-	h1, l1 := bits.Mul64(q, v1)
-	p1, c := bits.Add64(l1, h0, 0)
-	var b uint64
-	u0, b = bits.Sub64(u0, l0, 0)
-	u1, b = bits.Sub64(u1, p1, b)
-	u2 -= h1 + c + b
-	for u2 != 0 {
-		q--
-		u0, c = bits.Add64(u0, v0, 0)
-		u1, c = bits.Add64(u1, v1, c)
-		u2 += c
-	}
-	return u1, u0, q
 }
