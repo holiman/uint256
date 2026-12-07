@@ -145,6 +145,12 @@ func udiv(z, x, y *Int) *Int {
 		z[0], z[1], z[2], z[3] = q0, q1, q2, 0
 	default:
 		d := y[0]
+		if x[3]|x[2] == 0 { // skip the zero high words: DIVQ is slow on some CPUs even with a zero dividend
+			q1 := x[1] / d
+			q0, _ := bits.Div64(x[1]%d, x[0], d)
+			z[0], z[1], z[2], z[3] = q0, q1, 0, 0
+			return z
+		}
 		q3 := x[3] / d
 		q2, r := bits.Div64(x[3]%d, x[2], d)
 		q1, r := bits.Div64(r, x[1], d)
