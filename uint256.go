@@ -675,12 +675,12 @@ func (z *Int) Div(x, y *Int) *Int {
 	if y.IsZero() || y.Gt(x) {
 		return z.Clear()
 	}
-	if x.Eq(y) {
-		return z.SetOne()
-	}
 	// Shortcut some cases
 	if x.IsUint64() {
 		return z.SetUint64(x.Uint64() / y.Uint64())
+	}
+	if x.Eq(y) {
+		return z.SetOne()
 	}
 	// Division by 2^n is x >> n. The low-word check is false for most other
 	// divisors, so they pay one AND and one branch.
@@ -718,20 +718,18 @@ func (z *Int) IDiv(x *Int) *Int {
 // Mod sets z to the modulus x%y for y != 0 and returns z.
 // If y == 0, z is set to 0 (OBS: differs from the big.Int)
 func (z *Int) Mod(x, y *Int) *Int {
-	if y.IsZero() || x.Eq(y) {
+	if y.IsZero() {
 		return z.Clear()
 	}
 	if x.Lt(y) {
 		return z.Set(x)
 	}
-	// At this point:
-	// x != 0
-	// y != 0
-	// x > y
-
 	// Shortcut trivial case
 	if x.IsUint64() {
 		return z.SetUint64(x.Uint64() % y.Uint64())
+	}
+	if x.Eq(y) {
+		return z.Clear()
 	}
 	return umod(z, x, y)
 }
