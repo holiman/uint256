@@ -110,6 +110,9 @@ func umod(z, x, y *Int) *Int {
 		z[0], z[1], z[2], z[3] = r0>>s|r1<<(64-s), r1>>s, 0, 0
 	default:
 		d := y[0]
+		if x[3]|x[2] == 0 { // skip the zero high words: DIVQ is slow on some CPUs even with a zero dividend
+			return z.SetUint64(bits.Rem64(x[1], x[0], d))
+		}
 		r := x[3] % d
 		_, r = bits.Div64(r, x[2], d)
 		_, r = bits.Div64(r, x[1], d)
