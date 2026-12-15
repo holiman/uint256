@@ -45,9 +45,8 @@ func (z *Int) Dec() string {
 	)
 	for {
 		// Obtain Q and R for divisor
-		var quot, rem Int
-		udivrem(quot[:], y[:], divisor, &rem)
-		y.Set(&quot) // Set Q for next loop
+		var rem Int
+		y.DivMod(y, divisor, &rem) // y is Q for next loop
 		// Convert the R to ascii representation
 		buf = strconv.AppendUint(buf[:0], rem.Uint64(), 10)
 		// Copy in the ascii digits
@@ -79,9 +78,8 @@ func (z *Int) PrettyDec(separator byte) string {
 		comma   = 0
 	)
 	for {
-		var quot, rem Int
-		udivrem(quot[:], y[:], divisor, &rem)
-		y.Set(&quot) // Set Q for next loop
+		var rem Int
+		y.DivMod(y, divisor, &rem) // y is Q for next loop
 		buf = strconv.AppendUint(buf[:0], rem.Uint64(), 10)
 		for j := len(buf) - 1; j >= 0; j-- {
 			if comma == 3 {

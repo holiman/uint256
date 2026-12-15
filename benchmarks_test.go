@@ -779,6 +779,15 @@ func BenchmarkAddMod(b *testing.B) {
 			}
 		}
 	}
+	// 256-bit operands, as in the EVM: the sum often exceeds 256 bits.
+	benchmarkAddModFull := func(b *testing.B, modSamples *[numSamples]Int) {
+		var z Int
+		for j := 0; j < b.N; j += numSamples {
+			for i := 0; i < numSamples; i++ {
+				z.AddMod(&int256Samples[i], &int256SamplesLt[i], &modSamples[i])
+			}
+		}
+	}
 	benchmarkAddModBig := func(b *testing.B, factorsSamples, modSamples *[numSamples]big.Int) {
 		iter := (b.N + numSamples - 1) / numSamples
 
@@ -798,6 +807,9 @@ func BenchmarkAddMod(b *testing.B) {
 	b.Run("mod128/uint256", func(b *testing.B) { benchmarkAddModUint256(b, &int128SamplesLt, &int128Samples) })
 	b.Run("mod192/uint256", func(b *testing.B) { benchmarkAddModUint256(b, &int192SamplesLt, &int192Samples) })
 	b.Run("mod256/uint256", func(b *testing.B) { benchmarkAddModUint256(b, &int256SamplesLt, &int256Samples) })
+	b.Run("full64/uint256", func(b *testing.B) { benchmarkAddModFull(b, &int64Samples) })
+	b.Run("full128/uint256", func(b *testing.B) { benchmarkAddModFull(b, &int128Samples) })
+	b.Run("full192/uint256", func(b *testing.B) { benchmarkAddModFull(b, &int192Samples) })
 	b.Run("small/big", func(b *testing.B) { benchmarkAddModBig(b, &big32SamplesLt, &big32Samples) })
 	b.Run("mod64/big", func(b *testing.B) { benchmarkAddModBig(b, &big64SamplesLt, &big64Samples) })
 	b.Run("mod128/big", func(b *testing.B) { benchmarkAddModBig(b, &big128SamplesLt, &big128Samples) })
