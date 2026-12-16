@@ -626,19 +626,6 @@ func TestRandomAbs(t *testing.T) {
 	}
 }
 
-func TestUdivremQuick(t *testing.T) {
-	var (
-		u        = []uint64{1, 0, 0, 0, 0}
-		expected = new(Int)
-		rem      Int
-	)
-	udivrem([]uint64{}, u, &Int{0, 1, 0, 0}, &rem)
-	copy(expected[:], u)
-	if !rem.Eq(expected) {
-		t.Errorf("Wrong remainder: %x, expected %x", rem, expected)
-	}
-}
-
 func Test10KRandomSDiv(t *testing.T) { test10KRandom(t, "SDiv") }
 func Test10KRandomLsh(t *testing.T)  { test10KRandom(t, "Lsh") }
 func Test10KRandomRsh(t *testing.T)  { test10KRandom(t, "Rsh") }

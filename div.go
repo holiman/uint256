@@ -83,7 +83,7 @@ func udivrem2by1(uh, ul, d, reciprocal uint64) (quot, rem uint64) {
 	return qh, r
 }
 
-// umod sets z = x % y for y != 0 and x > y. Unlike udivrem it keeps the operands
+// umod sets z = x % y for y != 0 and x > y. It keeps the operands
 // in registers: one Knuth step per divisor size, the hardware division for one-limb divisors.
 func umod(z, x, y *Int) *Int {
 	switch {

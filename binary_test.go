@@ -82,8 +82,6 @@ var binaryOpFuncs = []binaryOpEntry{
 	}, bigSRsh},
 	{"DivModDiv", divModDiv, bigDiv},
 	{"DivModMod", divModMod, bigMod},
-	{"udivremDiv", udivremDiv, bigDiv},
-	{"udivremMod", udivremMod, bigMod},
 	{"ExtendSign", (*Int).ExtendSign, bigExtendSign},
 }
 
@@ -306,25 +304,6 @@ func divModDiv(z, x, y *Int) *Int {
 func divModMod(z, x, y *Int) *Int {
 	new(Int).DivMod(x, y, z)
 	return z
-}
-
-// udivremDiv wraps udivrem and returns quotient
-func udivremDiv(z, x, y *Int) *Int {
-	var quot Int
-	if !y.IsZero() {
-		udivrem(quot[:], x[:], y, nil)
-	}
-	return z.Set(&quot)
-}
-
-// udivremMod wraps udivrem and returns remainder
-func udivremMod(z, x, y *Int) *Int {
-	if y.IsZero() {
-		return z.Clear()
-	}
-	var quot, rem Int
-	udivrem(quot[:], x[:], y, &rem)
-	return z.Set(&rem)
 }
 
 func checkCompareOperation(t *testing.T, opName string, op opCmpArgFunc, bigOp bigCmpArgFunc, x, y Int) {
