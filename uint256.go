@@ -1605,10 +1605,7 @@ func (z *Int) foldAllOnes(p *[8]uint64) *Int {
 	z[2], c = bits.Add64(p[2], p[6], c)
 	z[3], c = bits.Add64(p[3], p[7], c)
 	// With the end-around carry the sum is at most 2^256 - 1, so it carries no further.
-	z[0], c = bits.Add64(z[0], c, 0)
-	z[1], c = bits.Add64(z[1], 0, c)
-	z[2], c = bits.Add64(z[2], 0, c)
-	z[3] += c
+	z.AddUint64(z, c)
 	if z[0]&z[1]&z[2]&z[3] == math.MaxUint64 {
 		return z.Clear()
 	}
