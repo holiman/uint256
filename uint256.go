@@ -1380,56 +1380,126 @@ func (z *Int) expModWindow(base, exponent, m *Int, n int) *Int {
 
 // Exp sets z = base**exponent mod 2**256, and returns z.
 func (z *Int) Exp(base, exponent *Int) *Int {
+	switch {
+	case exponent.IsZero():
+		return z.SetOne()
+	case base.IsZero():
+		return z.Clear()
+	case exponent.LtUint64(2): // exponent == 1
+		return z.Set(base)
+	case base.LtUint64(2): // base == 1
+		return z.SetOne()
+	case base.LtUint64(3): // base == 2
+		if exponent.LtUint64(256) {
+			n := uint(exponent[0])
+			return z.Lsh(z.SetOne(), n)
+		}
+		return z.Clear()
+	case base[0]&base[1]&base[2]&base[3] == math.MaxUint64: // base == -1
+		if exponent[0]&1 == 0 {
+			return z.SetOne()
+		}
+		return z.SetAllOne()
+	}
+	return z.expMul(base, exponent)
+}
+
+// expMul sets z = base**exponent for the bases and exponents Exp has no direct result for.
+func (z *Int) expMul(base, exponent *Int) *Int {
+	switch {
+	case base[0]&1 != 0 && !exponent.IsUint64():
+		return z.expOdd(base, exponent)
+	case base.IsUint64() && exponent.LtUint64(64):
+		if r, ok := expUint64(base[0], exponent[0]); ok {
+			return z.SetUint64(r)
+		}
+	}
+	if base[0]&1 == 0 && z.expEven(base, exponent) {
+		return z
+	}
 	var (
 		res        = Int{1, 0, 0, 0}
 		multiplier = *base
 		expBitLen  = exponent.BitLen()
-		curBit     = 0
-		word       = exponent[0]
-		even       = base[0]&1 == 0
 	)
-	if even && expBitLen > 8 {
-		return z.Clear()
-	}
-
-	for ; curBit < expBitLen && curBit < 64; curBit++ {
-		if word&1 == 1 {
+	for i := 0; i < expBitLen; i++ {
+		if exponent[i/64]>>(i%64)&1 == 1 {
 			res.Mul(&res, &multiplier)
 		}
 		multiplier.squared()
-		word >>= 1
-	}
-	if even { // If the base was even, we are finished now
-		return z.Set(&res)
-	}
-
-	word = exponent[1]
-	for ; curBit < expBitLen && curBit < 128; curBit++ {
-		if word&1 == 1 {
-			res.Mul(&res, &multiplier)
-		}
-		multiplier.squared()
-		word >>= 1
-	}
-
-	word = exponent[2]
-	for ; curBit < expBitLen && curBit < 192; curBit++ {
-		if word&1 == 1 {
-			res.Mul(&res, &multiplier)
-		}
-		multiplier.squared()
-		word >>= 1
-	}
-
-	word = exponent[3]
-	for ; curBit < expBitLen && curBit < 256; curBit++ {
-		if word&1 == 1 {
-			res.Mul(&res, &multiplier)
-		}
-		multiplier.squared()
-		word >>= 1
 	}
 	return z.Set(&res)
+}
+
+// expUint64 returns b**e and true when it fits in 64 bits.
+func expUint64(b, e uint64) (uint64, bool) {
+	r := uint64(1)
+	for {
+		if e&1 != 0 {
+			hi, lo := bits.Mul64(r, b)
+			if hi != 0 {
+				return 0, false
+			}
+			r = lo
+		}
+		if e >>= 1; e == 0 {
+			return r, true
+		}
+		hi, lo := bits.Mul64(b, b)
+		if hi != 0 {
+			return 0, false
+		}
+		b = lo
+	}
+}
+
+// expEven sets z = b**e mod 2**256 for even b = 2**k * m with odd m, and e >= 2, when the result is zero
+// (k*e >= 256) or a shift (m = 1), and reports whether it did.
+func (z *Int) expEven(b, e *Int) bool {
+	if !e.LtUint64(256) {
+		z.Clear()
+		return true
+	}
+	i := 0
+	for b[i] == 0 {
+		i++
+	}
+	k := uint64(i*64 + bits.TrailingZeros64(b[i]))
+	switch n := k * e[0]; {
+	case n >= 256:
+		z.Clear()
+	case b.BitLen() == int(k)+1:
+		z.Lsh(z.SetOne(), uint(n))
+	default:
+		return false
+	}
+	return true
+}
+
+// expOdd sets z = b**e mod 2**256 for odd b. Then p = b**(2**62) = 1 + u with u = 0 mod 2**64,
+// so p**h = 1 + h*u + C(h,2)*u**2 + C(h,3)*u**3 replaces the remaining squarings.
+func (z *Int) expOdd(b, e *Int) *Int {
+	res, p := Int{1}, *b
+	for i := 0; i < 62; i++ {
+		if e[0]>>i&1 != 0 {
+			res.Mul(&res, &p)
+		}
+		p.squared()
+	}
+	var h, u, h1, h2, c2, poly Int
+	h.Rsh(e, 62)
+	u.SubUint64(&p, 1)
+	h1.SubUint64(&h, 1)
+	h2.SubUint64(&h, 2)
+	c2.Mul(&h, &h1)
+	poly.Mul(&c2, &h2)
+	c3 := poly.Rsh(&poly, 1)[0] * 0xaaaaaaaaaaaaaaab // C(h,3) mod 2**64; 0xaa..ab = 3**-1 mod 2**64
+	c2.Rsh(&c2, 1)
+	poly = Int{c3}
+	poly.Mul(&poly, &u).Add(&poly, &c2)
+	poly.Mul(&poly, &u).Add(&poly, &h)
+	poly.Mul(&poly, &u).AddUint64(&poly, 1)
+	return z.Mul(&res, &poly)
 }
 
 // IExp sets z = z**exponent mod 2**256, and returns z.

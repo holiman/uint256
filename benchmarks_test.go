@@ -665,6 +665,16 @@ func BenchmarkExp(bench *testing.B) {
 			benchmark_Exp_U256(b, base, exp)
 		})
 	}
+	for _, c := range []struct{ name, base, exp string }{
+		{"pow2", "02", "c8"},    // 2**200
+		{"uint64", "0a", "12"},  // 10**18
+		{"shift", "0100", "1f"}, // 256**31
+		{"minus1", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ABCDEF0908070605"},
+	} {
+		bench.Run(c.name+"/uint256", func(b *testing.B) {
+			benchmark_Exp_U256(b, c.base, c.exp)
+		})
+	}
 }
 
 func BenchmarkDiv(b *testing.B) {

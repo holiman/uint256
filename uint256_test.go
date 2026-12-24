@@ -1139,3 +1139,35 @@ func TestCmpBig(t *testing.T) {
 		check(z, new(big.Int).Lsh(new(Int).Set(z).ToBig(), 256)) // z, z << 256
 	}
 }
+
+// TestExpClosedForms checks the shapes that Exp answers without the square-and-multiply loop, and the
+// ones next to them, against big.Int, with z aliasing either argument.
+func TestExpClosedForms(t *testing.T) {
+	one := NewInt(1)
+	var bases []*Int
+	for _, k := range []uint{0, 1, 2, 7, 63, 64, 65, 127, 128, 200, 255} {
+		p := new(Int).Lsh(one, k)
+		bases = append(bases, p, new(Int).Mul(p, NewInt(3)), new(Int).AddUint64(p, 1), new(Int).SubUint64(p, 1))
+	}
+	bases = append(bases, new(Int), new(Int).SetAllOne(), new(Int).SubUint64(new(Int).SetAllOne(), 1),
+		NewInt(10), NewInt(256), NewInt(0xffffffff), NewInt(1<<32), MustFromHex("0xabcdef090807060504030201ffffffffffffffffffffffffffffffffffffffff"))
+	var exps []*Int
+	for _, e := range []uint64{0, 1, 2, 3, 4, 7, 8, 18, 19, 20, 31, 32, 33, 40, 41, 63, 64, 65, 255, 256, 257, 1<<62 - 1, 1 << 62, 1<<62 + 1, 1<<63 + 5, ^uint64(0)} {
+		exps = append(exps, NewInt(e))
+	}
+	exps = append(exps, &Int{0, 1}, &Int{5, 1}, &Int{^uint64(0), ^uint64(0)}, &Int{3, 0, 7}, &Int{1, 2, 3, 4}, new(Int).SetAllOne(), new(Int).Lsh(one, 255))
+	for _, b := range bases {
+		for _, e := range exps {
+			want, _ := FromBig(new(big.Int).Exp(b.ToBig(), e.ToBig(), bigtt256))
+			if got := new(Int).Exp(b, e); !got.Eq(want) {
+				t.Fatalf("Exp(%#x, %#x) = %#x, want %#x", b, e, got, want)
+			}
+			if got := b.Clone(); !got.Exp(got, e).Eq(want) {
+				t.Fatalf("Exp(%#x, %#x) with z = base = %#x, want %#x", b, e, got, want)
+			}
+			if got := e.Clone(); !got.Exp(b, got).Eq(want) {
+				t.Fatalf("Exp(%#x, %#x) with z = exponent = %#x, want %#x", b, e, got, want)
+			}
+		}
+	}
+}
