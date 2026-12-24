@@ -881,6 +881,13 @@ func BenchmarkMulMod(b *testing.B) {
 	b.Run("full64/uint256", func(b *testing.B) { benchmarkMulModFull(b, &int64Samples) })
 	b.Run("full128/uint256", func(b *testing.B) { benchmarkMulModFull(b, &int128Samples) })
 	b.Run("full192/uint256", func(b *testing.B) { benchmarkMulModFull(b, &int192Samples) })
+	b.Run("max/uint256", func(b *testing.B) {
+		var m [numSamples]Int
+		for i := range m {
+			m[i].SetAllOne()
+		}
+		benchmarkMulModFull(b, &m)
+	})
 	b.Run("small/big", func(b *testing.B) { benchmarkMulModBig(b, &big32SamplesLt, &big32Samples) })
 	b.Run("mod64/big", func(b *testing.B) { benchmarkMulModBig(b, &big64SamplesLt, &big64Samples) })
 	b.Run("mod128/big", func(b *testing.B) { benchmarkMulModBig(b, &big128SamplesLt, &big128Samples) })
