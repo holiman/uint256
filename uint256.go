@@ -711,6 +711,9 @@ func (z *Int) MulMod(x, y, m *Int) *Int {
 	}
 	var p [8]uint64
 	umul(x, y, &p)
+	if m[0]&m[1]&m[2]&m[3] == math.MaxUint64 {
+		return z.foldAllOnes(&p)
+	}
 
 	if m[3] != 0 {
 		mu := Reciprocal(m)
@@ -1591,5 +1594,23 @@ func (z *Int) Log10() uint {
 func (z *Int) ReverseBytes(x *Int) *Int {
 	z[0], z[3] = bits.ReverseBytes64(x[3]), bits.ReverseBytes64(x[0])
 	z[1], z[2] = bits.ReverseBytes64(x[2]), bits.ReverseBytes64(x[1])
+	return z
+}
+
+// foldAllOnes sets z to p mod (2^256 - 1): 2^256 is 1 modulo it, so the high half adds to the low one.
+func (z *Int) foldAllOnes(p *[8]uint64) *Int {
+	var c uint64
+	z[0], c = bits.Add64(p[0], p[4], 0)
+	z[1], c = bits.Add64(p[1], p[5], c)
+	z[2], c = bits.Add64(p[2], p[6], c)
+	z[3], c = bits.Add64(p[3], p[7], c)
+	// With the end-around carry the sum is at most 2^256 - 1, so it carries no further.
+	z[0], c = bits.Add64(z[0], c, 0)
+	z[1], c = bits.Add64(z[1], 0, c)
+	z[2], c = bits.Add64(z[2], 0, c)
+	z[3] += c
+	if z[0]&z[1]&z[2]&z[3] == math.MaxUint64 {
+		return z.Clear()
+	}
 	return z
 }
