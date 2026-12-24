@@ -205,7 +205,7 @@ func TestUdivrem512(t *testing.T) {
 		if toBig(&quot).Cmp(wantQuot) != 0 || rem.ToBig().Cmp(wantRem) != 0 {
 			t.Fatalf("udivrem512(%x, %x) = %x, %x, want %x, %x", p, d, quot, rem, wantQuot, wantRem)
 		}
-		if !umod512(new(Int), &p, d).Eq(rem) {
+		if d[3] == 0 && !umod512(new(Int), &p, d).Eq(rem) {
 			t.Fatalf("umod512(%x, %x) != %x", p, d, rem)
 		}
 	}

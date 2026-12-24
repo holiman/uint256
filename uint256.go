@@ -713,7 +713,7 @@ func (z *Int) MulMod(x, y, m *Int) *Int {
 	umul(x, y, &p)
 
 	if m[3] != 0 {
-		return umod512(z, &p, m)
+		return udivrem512(z, &p, m)
 	}
 
 	var (
