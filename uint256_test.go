@@ -494,6 +494,29 @@ func TestRandomMulMod(t *testing.T) {
 	}
 }
 
+// TestMulModAllOnes checks MulMod modulo 2^256 - 1, the modulus of the high half in Solidity's mulDiv.
+func TestMulModAllOnes(t *testing.T) {
+	m := new(Int).SetAllOne()
+	var vals []Int
+	for k := uint(0); k < 256; k++ {
+		p := new(Int).Lsh(NewInt(1), k)
+		vals = append(vals, *p, *new(Int).SubUint64(p, 1), *new(Int).AddUint64(p, 1))
+	}
+	for k := 0; k < 100; k++ {
+		_, f := randHighNums()
+		vals = append(vals, *f)
+	}
+	vals = append(vals, *m)
+	for _, x := range vals {
+		for _, y := range vals {
+			want, _ := FromBig(new(big.Int).Mod(new(big.Int).Mul(x.ToBig(), y.ToBig()), m.ToBig()))
+			if got := new(Int).MulMod(&x, &y, m); !got.Eq(want) {
+				t.Fatalf("%x * %x: %x, want %x", &x, &y, got, want)
+			}
+		}
+	}
+}
+
 func TestRandomMulDivOverflow(t *testing.T) {
 	for i := 0; i < 10000; i++ {
 		b1, f1 := randNums()
