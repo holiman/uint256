@@ -713,8 +713,7 @@ func (z *Int) MulMod(x, y, m *Int) *Int {
 	umul(x, y, &p)
 
 	if m[3] != 0 {
-		mu := Reciprocal(m)
-		return z.reduce4(&p, m, &mu)
+		return umod512(z, &p, m)
 	}
 
 	var (

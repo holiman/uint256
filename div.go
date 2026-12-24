@@ -216,10 +216,20 @@ func udivrem512(z *Int, p *[8]uint64, d *Int) *Int {
 	return z
 }
 
-// umod512 sets z = p % m for m < 2^192, m != 0, in registers like umod.
-// The divisor reciprocal replaces the 128-by-64 division in each of the 6 to 8 Knuth steps.
+// umod512 sets z = p % m for m != 0, in registers like umod.
+// The divisor reciprocal replaces the 128-by-64 division in each of the 5 to 8 Knuth steps.
 func umod512(z *Int, p *[8]uint64, m *Int) *Int {
 	switch {
+	case m[3] != 0:
+		s := uint(bits.LeadingZeros64(m[3]))
+		v3, v2, v1, v0 := m[3]<<s|m[2]>>(64-s), m[2]<<s|m[1]>>(64-s), m[1]<<s|m[0]>>(64-s), m[0]<<s
+		rec := reciprocal3by2(v3, v2)
+		r3, r2, r1, r0 := p[7]>>(64-s), p[7]<<s|p[6]>>(64-s), p[6]<<s|p[5]>>(64-s), p[5]<<s|p[4]>>(64-s)
+		for i := 4; i > 0; i-- {
+			r3, r2, r1, r0, _ = quoRem5by4r(r3, r2, r1, r0, p[i]<<s|p[i-1]>>(64-s), v3, v2, v1, v0, rec)
+		}
+		r3, r2, r1, r0, _ = quoRem5by4r(r3, r2, r1, r0, p[0]<<s, v3, v2, v1, v0, rec)
+		z[0], z[1], z[2], z[3] = r0>>s|r1<<(64-s), r1>>s|r2<<(64-s), r2>>s|r3<<(64-s), r3>>s
 	case m[2] != 0:
 		s := uint(bits.LeadingZeros64(m[2]))
 		v2, v1, v0 := m[2]<<s|m[1]>>(64-s), m[1]<<s|m[0]>>(64-s), m[0]<<s
