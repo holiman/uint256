@@ -711,11 +711,11 @@ func (z *Int) MulMod(x, y, m *Int) *Int {
 	}
 	var p [8]uint64
 	umul(x, y, &p)
-	if m[0]&m[1]&m[2]&m[3] == math.MaxUint64 {
-		return z.foldAllOnes(&p)
-	}
 
 	if m[3] != 0 {
+		if m[0]&m[1]&m[2]&m[3] == math.MaxUint64 {
+			return z.foldAllOnes(&p)
+		}
 		mu := Reciprocal(m)
 		return z.reduce4(&p, m, &mu)
 	}
