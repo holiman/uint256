@@ -144,8 +144,16 @@ func udiv(z, x, y *Int) *Int {
 		s := uint(bits.LeadingZeros64(y[1]))
 		v1, v0 := y[1]<<s|y[0]>>(64-s), y[0]<<s
 		rec := reciprocal3by2(v1, v0)
-		q2, r1, r0 := udivrem3by2(x[3]>>(64-s), x[3]<<s|x[2]>>(64-s), x[2]<<s|x[1]>>(64-s), v1, v0, rec)
-		q1, r1, r0 := udivrem3by2(r1, r0, x[1]<<s|x[0]>>(64-s), v1, v0, rec)
+		// A zero top word of x gives a zero quotient word and leaves the shifted words as the remainder.
+		var q2, q1 uint64
+		r1, r0 := x[1]>>(64-s), x[1]<<s|x[0]>>(64-s)
+		switch {
+		case x[3] != 0:
+			q2, r1, r0 = udivrem3by2(x[3]>>(64-s), x[3]<<s|x[2]>>(64-s), x[2]<<s|x[1]>>(64-s), v1, v0, rec)
+			q1, r1, r0 = udivrem3by2(r1, r0, x[1]<<s|x[0]>>(64-s), v1, v0, rec)
+		case x[2] != 0:
+			q1, r1, r0 = udivrem3by2(x[2]>>(64-s), x[2]<<s|x[1]>>(64-s), x[1]<<s|x[0]>>(64-s), v1, v0, rec)
+		}
 		q0, _, _ := udivrem3by2(r1, r0, x[0]<<s, v1, v0, rec)
 		z[0], z[1], z[2], z[3] = q0, q1, q2, 0
 	default:
@@ -156,8 +164,11 @@ func udiv(z, x, y *Int) *Int {
 			z[0], z[1], z[2], z[3] = q0, q1, 0, 0
 			return z
 		}
-		q3 := x[3] / d
-		q2, r := bits.Div64(x[3]%d, x[2], d)
+		var q3, r uint64
+		if x[3] != 0 {
+			q3, r = x[3]/d, x[3]%d
+		}
+		q2, r := bits.Div64(r, x[2], d)
 		q1, r := bits.Div64(r, x[1], d)
 		q0, _ := bits.Div64(r, x[0], d)
 		z[0], z[1], z[2], z[3] = q0, q1, q2, q3
