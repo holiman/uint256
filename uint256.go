@@ -1400,6 +1400,13 @@ func (z *Int) Exp(base, exponent *Int) *Int {
 			return z.SetOne()
 		}
 		return z.SetAllOne()
+	}
+	return z.expMul(base, exponent)
+}
+
+// expMul sets z = base**exponent for the bases and exponents Exp has no direct result for.
+func (z *Int) expMul(base, exponent *Int) *Int {
+	switch {
 	case base[0]&1 != 0 && !exponent.IsUint64():
 		return z.expOdd(base, exponent)
 	case base.IsUint64() && exponent.LtUint64(64):
