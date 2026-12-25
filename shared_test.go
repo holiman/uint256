@@ -119,6 +119,15 @@ var (
 		{"0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe", "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"},
 		{"0xe8e8e8e2000100000009ea02000000000000ff3ffffff80000001000220000", "0xffffffffffffffff7effffff800000007effffff800000008000ff0000010000"},
 		{"0x1ce97e1ab91a", "0x66aa0a5319bcf5cb4"}, // regression test: the dividend has fewer words than the divisor
+		// signed operands that fit in an int64
+		{"0xffffffffffffffffffffffffffffffffffffffffffffffff8000000000000000", "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"},
+		{"0xffffffffffffffffffffffffffffffffffffffffffffffff8000000000000000", "0x1"},
+		{"0xffffffffffffffffffffffffffffffffffffffffffffffff8000000000000000", "0xffffffffffffffffffffffffffffffffffffffffffffffff8000000000000000"},
+		{"0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff9", "0x2"},
+		{"0x7", "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe"},
+		{"0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff9", "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe"},
+		{"0x7fffffffffffffff", "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"},
+		{"0x8000000000000000", "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"},
 	}
 
 	// A collection of interesting input values for ternary operators (addmod, mulmod).

@@ -912,9 +912,20 @@ func benchmark_SdivLarge_Bit(bench *testing.B) {
 	}
 }
 
+func benchmark_SdivSmall_Bit(bench *testing.B) {
+	a := new(Int).Neg(NewInt(0x1234567890abcdef))
+	b := NewInt(0x12345)
+	f := new(Int)
+	bench.ResetTimer()
+	for i := 0; i < bench.N; i++ {
+		f.SDiv(a, b)
+	}
+}
+
 func BenchmarkSDiv(bench *testing.B) {
 	bench.Run("large/big", benchmark_SdivLarge_Big)
 	bench.Run("large/uint256", benchmark_SdivLarge_Bit)
+	bench.Run("small/uint256", benchmark_SdivSmall_Bit)
 }
 
 func BenchmarkEncodeHex(b *testing.B) {

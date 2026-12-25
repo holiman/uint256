@@ -817,6 +817,16 @@ func (z *Int) Neg(x *Int) *Int {
 // does a signed division on the two operands and sets z to the result.
 // If d == 0, z is set to 0
 func (z *Int) SDiv(n, d *Int) *Int {
+	// Operands that are sign extensions of their low word take one machine division, which rounds
+	// toward zero as SDiv does. MinInt64 / -1 overflows an int64, and a zero divisor would panic.
+	sn, sd := uint64(int64(n[0])>>63), uint64(int64(d[0])>>63)
+	if n[1] == sn && n[2] == sn && n[3] == sn && d[1] == sd && d[2] == sd && d[3] == sd &&
+		d[0] != 0 && (d[0] != math.MaxUint64 || n[0] != 1<<63) {
+		q := int64(n[0]) / int64(d[0])
+		s := uint64(q >> 63)
+		z[0], z[1], z[2], z[3] = uint64(q), s, s, s
+		return z
+	}
 	if n.IsZero() || d.IsZero() {
 		return z.Clear()
 	}
