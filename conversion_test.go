@@ -206,6 +206,77 @@ func TestScanScientific(t *testing.T) {
 			in:  "1e00000000000000000",
 			exp: NewInt(1),
 		},
+		// A zero mantissa is zero for every exponent, including one
+		// whose magnitude does not itself fit in 256 bits, and a
+		// negative exponent.
+		{
+			in:  "0e" + "999999999999999999999999999999999999999999999999999999999999999999999999999999",
+			exp: new(Int),
+		},
+		{
+			in:  "0e-5",
+			exp: new(Int),
+		},
+		{
+			in:  "0.0e-5",
+			exp: new(Int),
+		},
+		// Exact decimal forms a numeric column can return: a
+		// fractional part and/or a signed exponent, as long as the
+		// value is integral.
+		{
+			in:  "15.0",
+			exp: NewInt(15),
+		},
+		{
+			in:  "1.5e1",
+			exp: NewInt(15),
+		},
+		{
+			in:  "10e-1",
+			exp: NewInt(1),
+		},
+		{
+			in:  "120e-1",
+			exp: NewInt(12),
+		},
+		{
+			in:  "123e-0",
+			exp: NewInt(123),
+		},
+		{
+			in:  "123e+2",
+			exp: NewInt(12300),
+		},
+		{
+			in:  twoPow256Sub1 + ".0",
+			exp: intsub1,
+		},
+		// Non-integral values are rejected, not truncated.
+		{
+			in:  "1.5",
+			err: "numeric value is not an integer",
+		},
+		{
+			in:  "15e-1",
+			err: "numeric value is not an integer",
+		},
+		{
+			in:  "1e-1",
+			err: "numeric value is not an integer",
+		},
+		{
+			in:  ".5e1",
+			err: `strconv.ParseUint: parsing ".5": invalid syntax`,
+		},
+		{
+			in:  "5.e1",
+			err: `strconv.ParseUint: parsing "5.": invalid syntax`,
+		},
+		{
+			in:  "1e-",
+			err: "EOF",
+		},
 	}
 	for tc, v := range cases {
 		have := ""
@@ -221,6 +292,18 @@ func TestScanScientific(t *testing.T) {
 		}
 		if !v.exp.Eq(i) {
 			t.Fatalf("test %d: got %#x exp %#x", tc, i, v.exp)
+		}
+	}
+}
+
+func TestScanScientificErrorLeavesValueUnchanged(t *testing.T) {
+	for _, in := range []string{"10e-2", "1.5", "1ex", "999999999999999999999999999999999999999999999999999999999999999999999999999999999e1"} {
+		i := NewInt(42)
+		if err := i.Scan(in); err == nil {
+			t.Fatalf("Scan(%q): expected error", in)
+		}
+		if !i.Eq(NewInt(42)) {
+			t.Fatalf("Scan(%q): value changed to %s on error", in, i.Dec())
 		}
 	}
 }
@@ -361,6 +444,77 @@ func BenchmarkScanScientific(b *testing.B) {
 		{
 			in:  "1e00000000000000000",
 			exp: NewInt(1),
+		},
+		// A zero mantissa is zero for every exponent, including one
+		// whose magnitude does not itself fit in 256 bits, and a
+		// negative exponent.
+		{
+			in:  "0e" + "999999999999999999999999999999999999999999999999999999999999999999999999999999",
+			exp: new(Int),
+		},
+		{
+			in:  "0e-5",
+			exp: new(Int),
+		},
+		{
+			in:  "0.0e-5",
+			exp: new(Int),
+		},
+		// Exact decimal forms a numeric column can return: a
+		// fractional part and/or a signed exponent, as long as the
+		// value is integral.
+		{
+			in:  "15.0",
+			exp: NewInt(15),
+		},
+		{
+			in:  "1.5e1",
+			exp: NewInt(15),
+		},
+		{
+			in:  "10e-1",
+			exp: NewInt(1),
+		},
+		{
+			in:  "120e-1",
+			exp: NewInt(12),
+		},
+		{
+			in:  "123e-0",
+			exp: NewInt(123),
+		},
+		{
+			in:  "123e+2",
+			exp: NewInt(12300),
+		},
+		{
+			in:  twoPow256Sub1 + ".0",
+			exp: intsub1,
+		},
+		// Non-integral values are rejected, not truncated.
+		{
+			in:  "1.5",
+			err: "numeric value is not an integer",
+		},
+		{
+			in:  "15e-1",
+			err: "numeric value is not an integer",
+		},
+		{
+			in:  "1e-1",
+			err: "numeric value is not an integer",
+		},
+		{
+			in:  ".5e1",
+			err: `strconv.ParseUint: parsing ".5": invalid syntax`,
+		},
+		{
+			in:  "5.e1",
+			err: `strconv.ParseUint: parsing "5.": invalid syntax`,
+		},
+		{
+			in:  "1e-",
+			err: "EOF",
 		},
 	}
 	i := new(Int)
