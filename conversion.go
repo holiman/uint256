@@ -16,6 +16,7 @@ import (
 	"math"
 	"math/big"
 	"math/bits"
+	"strconv"
 	"strings"
 )
 
@@ -830,36 +831,129 @@ func (dst *Int) Scan(src any) error {
 	return errors.New("unsupported type")
 }
 
+// scanScientificFromString decodes the textual form a database driver
+// returns for a numeric column. In addition to a plain integer it accepts
+// an exact decimal fraction and/or a signed exponent, e.g. "15.0",
+// "1.5e1" and "10e-1", as long as the value is an integer that fits in
+// 256 bits. A non-integral value is rejected rather than truncated, and
+// dst is left unchanged when an error is returned.
 func (dst *Int) scanScientificFromString(src string) error {
 	if len(src) == 0 {
 		dst.Clear()
 		return nil
 	}
-	idx := strings.IndexAny(src, "eE")
-	if idx == -1 {
-		return dst.SetFromDecimal(src)
+	mantissa := src
+	exponent := int64(0)
+	if idx := strings.IndexAny(src, "eE"); idx != -1 {
+		mantissa = src[:idx]
+		exp, err := parseScanExponent(src[idx+1:])
+		if err != nil {
+			return err
+		}
+		exponent = exp
 	}
-	if err := dst.SetFromDecimal(src[:idx]); err != nil {
+	if len(mantissa) == 0 {
+		return io.EOF
+	}
+	digits, fracLen, err := parseScanMantissa(mantissa)
+	if err != nil {
 		return err
 	}
-	if src[(idx+1):] == "0" {
+	// A zero mantissa is zero for every exponent, however large or
+	// negative. The exponent syntax has already been validated above,
+	// so malformed exponents are still rejected.
+	if strings.Trim(digits, "0") == "" {
+		dst.Clear()
 		return nil
 	}
-	exp := new(Int)
-	if err := exp.SetFromDecimal(src[(idx + 1):]); err != nil {
+	// The value is digits * 10**shift.
+	shift := exponent - int64(fracLen)
+	digits = strings.TrimLeft(digits, "0")
+	if shift < 0 {
+		// The value is integral only if the digits that the negative
+		// shift would move behind the decimal point are all zero.
+		need := -shift
+		if need >= int64(len(digits)) || strings.Trim(digits[int64(len(digits))-need:], "0") != "" {
+			return errors.New("numeric value is not an integer")
+		}
+		digits = digits[:int64(len(digits))-need]
+		shift = 0
+	}
+	var tmp Int
+	if err := tmp.SetFromDecimal(digits); err != nil {
 		return err
 	}
-	if dst.IsZero() { // zero times any power of ten is zero
-		return nil
+	if shift > 0 {
+		if shift > 77 { // 10**78 is larger than 2**256
+			return ErrBig256Range
+		}
+		pow := new(Int).Exp(NewInt(10), NewInt(uint64(shift)))
+		if _, overflow := tmp.MulOverflow(&tmp, pow); overflow {
+			return ErrBig256Range
+		}
 	}
-	if exp.GtUint64(77) { // 10**78 is larger than 2**256
-		return ErrBig256Range
-	}
-	exp.Exp(NewInt(10), exp)
-	if _, overflow := dst.MulOverflow(dst, exp); overflow {
-		return ErrBig256Range
-	}
+	dst.Set(&tmp)
 	return nil
+}
+
+// parseScanExponent parses a signed decimal exponent. The magnitude is
+// capped well above anything that can affect the result, so that a zero
+// mantissa with an arbitrarily long exponent is still accepted once the
+// exponent syntax has been validated.
+func parseScanExponent(s string) (int64, error) {
+	if len(s) == 0 {
+		return 0, io.EOF
+	}
+	neg := false
+	if s[0] == '+' || s[0] == '-' {
+		neg = s[0] == '-'
+		s = s[1:]
+		if len(s) == 0 {
+			return 0, io.EOF
+		}
+	}
+	const exponentCap = 1000000
+	var exp int64
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return 0, &strconv.NumError{Func: "ParseUint", Num: s, Err: strconv.ErrSyntax}
+		}
+		if exp < exponentCap {
+			exp = exp*10 + int64(s[i]-'0')
+			if exp > exponentCap {
+				exp = exponentCap
+			}
+		}
+	}
+	if neg {
+		exp = -exp
+	}
+	return exp, nil
+}
+
+// parseScanMantissa parses an unsigned decimal mantissa with an optional
+// leading '+' and an optional fractional part. It returns all digits with
+// the decimal point removed and the number of fractional digits.
+func parseScanMantissa(s string) (digits string, fracLen int, err error) {
+	orig := s
+	if s[0] == '+' {
+		s = s[1:]
+		if len(s) == 0 {
+			return "", 0, io.EOF
+		}
+	}
+	intPart, fracPart, hasFrac := strings.Cut(s, ".")
+	if len(intPart) == 0 || (hasFrac && len(fracPart) == 0) {
+		return "", 0, &strconv.NumError{Func: "ParseUint", Num: orig, Err: strconv.ErrSyntax}
+	}
+	for _, part := range []string{intPart, fracPart} {
+		for i := 0; i < len(part); i++ {
+			if part[i] < '0' || part[i] > '9' {
+				return "", 0, &strconv.NumError{Func: "ParseUint", Num: orig, Err: strconv.ErrSyntax}
+			}
+		}
+	}
+	return intPart + fracPart, len(fracPart), nil
 }
 
 // Value implements the database/sql/driver Valuer interface.
