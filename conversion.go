@@ -912,16 +912,16 @@ func parseScanExponent(s string) (int64, error) {
 			return 0, io.EOF
 		}
 	}
-	const cap = 1000000
+	const exponentCap = 1000000
 	var exp int64
 	for i := 0; i < len(s); i++ {
 		if s[i] < '0' || s[i] > '9' {
 			return 0, &strconv.NumError{Func: "ParseUint", Num: s, Err: strconv.ErrSyntax}
 		}
-		if exp < cap {
+		if exp < exponentCap {
 			exp = exp*10 + int64(s[i]-'0')
-			if exp > cap {
-				exp = cap
+			if exp > exponentCap {
+				exp = exponentCap
 			}
 		}
 	}
